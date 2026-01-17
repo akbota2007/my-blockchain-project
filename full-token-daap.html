@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Full Token dApp - Part 3</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        .content {
+            padding: 30px;
+        }
+        .card {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 20px 0;
+            border: 2px solid #e0e0e0;
+        }
+        .card h2 {
+            color: #667eea;
+            font-size: 24px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            padding: 14px 28px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+            width: 100%;
+        }
+        button:hover:not(:disabled) {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            margin: 10px 0;
+            transition: border 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        label {
+            display: block;
+            margin: 15px 0 5px;
+            font-weight: 600;
+            color: #333;
+        }
+        .balance {
+            font-size: 48px;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .address {
+            font-family: 'Courier New', monospace;
+            background: #e3f2fd;
+            padding: 12px;
+            border-radius: 8px;
+            word-break: break-all;
+            font-size: 14px;
+            border-left: 4px solid #667eea;
+        }
+        .notification {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin: 15px 0;
+            animation: slideIn 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            border-left: 4px solid #c62828;
+        }
+        .success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border-left: 4px solid #2e7d32;
+        }
+        .info {
+            background: #e3f2fd;
+            color: #1565c0;
+            border-left: 4px solid #1565c0;
+        }
+        .gas-estimate {
+            background: #fff3e0;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #ff9800;
+        }
+        .gas-estimate h3 {
+            color: #ff9800;
+            margin-bottom: 10px;
+        }
+        .events {
+            max-height: 400px;
+            overflow-y: auto;
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+        }
+        .event-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            font-size: 13px;
+        }
+        .event-item .event-type {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .stat-box {
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+        }
+        .stat-box .label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+        .stat-box .value {
+            color: #667eea;
+            font-size: 24px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🪙 Full Token dApp</h1>
+            <p>Complete Token Management Interface</p>
+        </div>
+        
+        <div class="content">
+            <div id="connectSection">
+                <button id="connectBtn">🔗 Connect Wallet</button>
+            </div>
+            
+            <div id="mainSection" style="display:none;">
+                <!-- Account Info Card -->
+                <div class="card">
+                    <h2>👤 Account Information</h2>
+                    <div class="address" id="accountAddress"></div>
+                    <div class="balance" id="balance">0 WTK</div>
+                    <button id="refreshBtn">🔄 Refresh Balance</button>
+                </div>
+
+                <!-- Token Stats -->
+                <div class="card">
+                    <h2>📊 Token Statistics</h2>
+                    <div class="grid">
+                        <div class="stat-box">
+                            <div class="label">Total Supply</div>
+                            <div class="value" id="totalSupply">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="label">Your Balance</div>
+                            <div class="value" id="userBalance">0</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Transfer Card -->
+                <div class="card">
+                    <h2>💸 Transfer Tokens</h2>
+                    <label>Recipient Address</label>
+                    <input type="text" id="recipientAddress" placeholder="0x...">
+                    
+                    <label>Amount (WTK)</label>
+                    <input type="number" id="amount" placeholder="0.0" step="0.001" min="0">
+                    
+                    <div id="gasEstimate" style="display:none;"></div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px;">
+                        <button id="estimateBtn">⛽ Estimate Gas</button>
+                        <button id="transferBtn">📤 Send Transfer</button>
+                    </div>
+                </div>
+                
+                <!-- Events Card -->
+                <div class="card">
+                    <h2>📝 Recent Events</h2>
+                    <div id="events" class="events">
+                        <p style="text-align:center; color:#999; padding: 20px;">No events yet. Make a transfer to see events!</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="notifications"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        // ⚠️ ВАЖНО: Замени на адрес ТВОЕГО контракта!
+        const CONTRACT_ADDRESS = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
+        
+        const CONTRACT_ABI = [
+            "function name() view returns (string)",
+            "function symbol() view returns (string)",
+            "function balanceOf(address) view returns (uint256)",
+            "function totalSupply() view returns (uint256)",
+            "function transfer(address to, uint256 amount) returns (bool)",
+            "event Transfer(address indexed from, address indexed to, uint256 value)"
+        ];
+
+        // ============= BLOCKCHAIN INTERACTION CLASS =============
+        class BlockchainInteraction {
+            constructor() {
+                this.contractAddress = CONTRACT_ADDRESS;
+                this.contractABI = CONTRACT_ABI;
+                this.provider = null;
+                this.signer = null;
+                this.contract = null;
+                this.userAddress = null;
+                this.events = [];
+            }
+            
+            async connect() {
+                if (typeof window.ethereum === 'undefined') {
+                    throw new Error('MetaMask not installed!');
+                }
+                
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                this.userAddress = accounts[0];
+                this.provider = new ethers.BrowserProvider(window.ethereum);
+                this.signer = await this.provider.getSigner();
+                this.contract = new ethers.Contract(
+                    this.contractAddress, 
+                    this.contractABI, 
+                    this.signer
+                );
+                
+                this.setupEventListener();
+                return this.userAddress;
+            }
+            
+            async getBalance(address) {
+                const balance = await this.contract.balanceOf(address || this.userAddress);
+                return ethers.formatEther(balance);
+            }
+
+            async getTotalSupply() {
+                const supply = await this.contract.totalSupply();
+                return ethers.formatEther(supply);
+            }
+            
+            async transfer(to, amount) {
+                const amountWei = ethers.parseEther(amount);
+                const tx = await this.contract.transfer(to, amountWei);
+                return await tx.wait();
+            }
+            
+            async estimateGas(to, amount) {
+                try {
+                    const amountWei = ethers.parseEther(amount);
+                    const gasEstimate = await this.contract.transfer.estimateGas(to, amountWei);
+                    const feeData = await this.provider.getFeeData();
+                    const gasCost = gasEstimate * feeData.gasPrice;
+                    
+                    return {
+                        gasLimit: gasEstimate.toString(),
+                        gasCostEth: ethers.formatEther(gasCost),
+                        gasCostGwei: ethers.formatUnits(gasCost, 'gwei'),
+                        success: true
+                    };
+                } catch (error) {
+                    return {
+                        error: error.reason || error.message,
+                        success: false
+                    };
+                }
+            }
+            
+            setupEventListener() {
+                this.contract.on("Transfer", (from, to, value, event) => {
+                    const formattedValue = ethers.formatEther(value);
+                    const eventData = {
+                        from,
+                        to,
+                        value: formattedValue,
+                        blockNumber: event.log.blockNumber,
+                        txHash: event.log.transactionHash,
+                        timestamp: new Date().toLocaleTimeString()
+                    };
+                    
+                    this.events.unshift(eventData);
+                    
+                    if (to === this.userAddress || from === this.userAddress) {
+                        ui.updateBalance();
+                    }
+                    ui.displayEvents(this.events);
+                });
+            }
+        }
+        
+        // ============= UI CLASS =============
+        class UI {
+            constructor() {
+                this.notifications = document.getElementById('notifications');
+            }
+            
+            showNotification(message, type = 'info') {
+                const icons = {
+                    success: '✅',
+                    error: '❌',
+                    info: 'ℹ️'
+                };
+                
+                const notif = document.createElement('div');
+                notif.className = `notification ${type}`;
+                notif.innerHTML = `${icons[type]} ${message}`;
+                this.notifications.appendChild(notif);
+                
+                setTimeout(() => notif.remove(), 5000);
+            }
+            
+            showSection(section) {
+                document.getElementById('connectSection').style.display = 
+                    section === 'connect' ? 'block' : 'none';
+                document.getElementById('mainSection').style.display = 
+                    section === 'main' ? 'block' : 'none';
+            }
+            
+            async updateBalance() {
+                try {
+                    const balance = await blockchain.getBalance();
+                    const totalSupply = await blockchain.getTotalSupply();
+                    
+                    document.getElementById('balance').textContent = `${parseFloat(balance).toFixed(2)} WTK`;
+                    document.getElementById('userBalance').textContent = parseFloat(balance).toFixed(2);
+                    document.getElementById('totalSupply').textContent = parseFloat(totalSupply).toFixed(0);
+                } catch (error) {
+                    this.showNotification('Error updating balance', 'error');
+                }
+            }
+            
+            displayEvents(events) {
+                const eventsDiv = document.getElementById('events');
+                if (events.length === 0) {
+                    eventsDiv.innerHTML = '<p style="text-align:center; color:#999; padding: 20px;">No events yet</p>';
+                    return;
+                }
+                
+                eventsDiv.innerHTML = events.slice(0, 10).map(e => `
+                    <div class="event-item">
+                        <div class="event-type">🔄 Transfer Event</div>
+                        <strong>Amount:</strong> ${parseFloat(e.value).toFixed(4)} WTK<br>
+                        <strong>From:</strong> ${e.from.slice(0, 10)}...${e.from.slice(-8)}<br>
+                        <strong>To:</strong> ${e.to.slice(0, 10)}...${e.to.slice(-8)}<br>
+                        <strong>Block:</strong> ${e.blockNumber} | <strong>Time:</strong> ${e.timestamp}
+                    </div>
+                `).join('');
+            }
+            
+            setLoading(btnId, loading) {
+                const btn = document.getElementById(btnId);
+                if (loading) {
+                    btn.disabled = true;
+                    btn.dataset.originalText = btn.textContent;
+                    btn.innerHTML = '<span class="loading"></span> Processing...';
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = btn.dataset.originalText || btn.textContent;
+                }
+            }
+        }
+        
+        // ============= INITIALIZE =============
+        const blockchain = new BlockchainInteraction();
+        const ui = new UI();
+        
+        // Connect Button
+        document.getElementById('connectBtn').addEventListener('click', async () => {
+            try {
+                ui.setLoading('connectBtn', true);
+                const address = await blockchain.connect();
+                document.getElementById('accountAddress').textContent = address;
+                ui.showSection('main');
+                await ui.updateBalance();
+                ui.showNotification('Wallet connected successfully!', 'success');
+            } catch (error) {
+                ui.showNotification(error.message, 'error');
+            } finally {
+                ui.setLoading('connectBtn', false);
+            }
+        });
+        
+        // Refresh Button
+        document.getElementById('refreshBtn').addEventListener('click', async () => {
+            ui.setLoading('refreshBtn', true);
+            await ui.updateBalance();
+            ui.showNotification('Balance updated', 'success');
+            ui.setLoading('refreshBtn', false);
+        });
+        
+        // Estimate Gas Button
+        document.getElementById('estimateBtn').addEventListener('click', async () => {
+            const to = document.getElementById('recipientAddress').value;
+            const amount = document.getElementById('amount').value;
+            
+            if (!to || !amount) {
+                ui.showNotification('Please fill in all fields', 'error');
+                return;
+            }
+            
+            try {
+                ui.setLoading('estimateBtn', true);
+                const estimate = await blockchain.estimateGas(to, amount);
+                const estimateDiv = document.getElementById('gasEstimate');
+                
+                if (estimate.success) {
+                    estimateDiv.innerHTML = `
+                        <div class="gas-estimate">
+                            <h3>⛽ Gas Estimation</h3>
+                            <strong>Gas Limit:</strong> ${estimate.gasLimit}<br>
+                            <strong>Estimated Cost:</strong> ${parseFloat(estimate.gasCostEth).toFixed(6)} ETH<br>
+                            <strong>In Gwei:</strong> ${parseFloat(estimate.gasCostGwei).toFixed(2)} Gwei
+                        </div>
+                    `;
+                    estimateDiv.style.display = 'block';
+                } else {
+                    estimateDiv.innerHTML = `
+                        <div class="notification error">
+                            <strong>❌ Transaction will fail:</strong><br>
+                            ${estimate.error}
+                        </div>
+                    `;
+                    estimateDiv.style.display = 'block';
+                }
+            } catch (error) {
+                ui.showNotification(error.message, 'error');
+            } finally {
+                ui.setLoading('estimateBtn', false);
+            }
+        });
+        
+        // Transfer Button
+        document.getElementById('transferBtn').addEventListener('click', async () => {
+            const to = document.getElementById('recipientAddress').value;
+            const amount = document.getElementById('amount').value;
+            
+            if (!to || !amount) {
+                ui.showNotification('Please fill in all fields', 'error');
+                return;
+            }
+            
+            try {
+                ui.setLoading('transferBtn', true);
+                ui.showNotification('Transaction submitted...', 'info');
+                
+                const receipt = await blockchain.transfer(to, amount);
+                
+                ui.showNotification(`✅ Transfer successful! Gas used: ${receipt.gasUsed.toString()}`, 'success');
+                document.getElementById('recipientAddress').value = '';
+                document.getElementById('amount').value = '';
+                document.getElementById('gasEstimate').style.display = 'none';
+                
+                await ui.updateBalance();
+            } catch (error) {
+                if (error.code === 'ACTION_REJECTED') {
+                    ui.showNotification('Transaction rejected by user', 'error');
+                } else {
+                    ui.showNotification(`Transfer failed: ${error.reason || error.message}`, 'error');
+                }
+            } finally {
+                ui.setLoading('transferBtn', false);
+            }
+        });
+        
+        // MetaMask Events
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', () => location.reload());
+            window.ethereum.on('chainChanged', () => location.reload());
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Basic dApp - Part 2</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 32px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            width: 100%;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .info-box {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        .info-box strong {
+            color: #667eea;
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+        .info-box div {
+            color: #333;
+            font-size: 16px;
+            word-break: break-all;
+            line-height: 1.6;
+        }
+        .status {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef5350;
+        }
+        .success {
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #66bb6a;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        #accountInfo {
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Basic dApp Interface</h1>
+        
+        <button id="connectBtn">Connect MetaMask</button>
+        
+        <div id="accountInfo" style="display:none;">
+            <div class="info-box">
+                <strong>📍 Connected Account</strong>
+                <div id="accountAddress"></div>
+            </div>
+            
+            <div class="info-box">
+                <strong>🪙 Token Information</strong>
+                <div id="tokenInfo">Loading...</div>
+            </div>
+            
+            <div class="info-box">
+                <strong>💰 Your Balance</strong>
+                <div id="userBalance" style="font-size: 24px; color: #667eea;">0 WTK</div>
+            </div>
+        </div>
+        
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // ⚠️ ВАЖНО: Замени этот адрес на адрес твоего контракта после деплоя!
+        const contractAddress = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512";
+        
+        const contractABI = [
+            "function name() view returns (string)",
+            "function symbol() view returns (string)",
+            "function totalSupply() view returns (uint256)",
+            "function balanceOf(address) view returns (uint256)",
+            "function decimals() view returns (uint8)"
+        ];
+        
+        let provider;
+        let signer;
+        let contract;
+        let userAddress;
+        
+        const connectBtn = document.getElementById('connectBtn');
+        const accountInfo = document.getElementById('accountInfo');
+        const accountAddress = document.getElementById('accountAddress');
+        const tokenInfo = document.getElementById('tokenInfo');
+        const userBalance = document.getElementById('userBalance');
+        const statusDiv = document.getElementById('status');
+        
+        connectBtn.addEventListener('click', connectWallet);
+        
+        async function connectWallet() {
+            try {
+                statusDiv.innerHTML = '';
+                
+                // Проверка MetaMask
+                if (typeof window.ethereum === 'undefined') {
+                    throw new Error('❌ MetaMask не установлен! Установите MetaMask для продолжения.');
+                }
+                
+                // Показываем loading
+                connectBtn.innerHTML = '<span class="loading"></span>Connecting...';
+                connectBtn.disabled = true;
+                
+                // Запрос подключения
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                userAddress = accounts[0];
+                
+                // Инициализация провайдера
+                provider = new ethers.BrowserProvider(window.ethereum);
+                signer = await provider.getSigner();
+                contract = new ethers.Contract(contractAddress, contractABI, provider);
+                
+                // Отображение информации
+                accountAddress.textContent = userAddress;
+                accountInfo.style.display = 'block';
+                connectBtn.innerHTML = '✅ Connected';
+                
+                showStatus('✅ Successfully connected to MetaMask!', 'success');
+                
+                // Читаем данные контракта
+                await readContractData();
+                
+            } catch (error) {
+                console.error('Connection error:', error);
+                connectBtn.innerHTML = 'Connect MetaMask';
+                connectBtn.disabled = false;
+                
+                let errorMessage = error.message;
+                if (error.code === 4001) {
+                    errorMessage = '❌ Connection rejected by user';
+                } else if (error.code === -32002) {
+                    errorMessage = '⚠️ Connection request pending. Please check MetaMask.';
+                }
+                
+                showStatus(errorMessage, 'error');
+            }
+        }
+        
+        async function readContractData() {
+            try {
+                // Читаем данные контракта
+                const [name, symbol, decimals, totalSupply, balance] = await Promise.all([
+                    contract.name(),
+                    contract.symbol(),
+                    contract.decimals(),
+                    contract.totalSupply(),
+                    contract.balanceOf(userAddress)
+                ]);
+                
+                const formattedSupply = ethers.formatUnits(totalSupply, decimals);
+                const formattedBalance = ethers.formatUnits(balance, decimals);
+                
+                // Отображение данных
+                tokenInfo.innerHTML = `
+                    <strong>Name:</strong> ${name}<br>
+                    <strong>Symbol:</strong> ${symbol}<br>
+                    <strong>Decimals:</strong> ${decimals}<br>
+                    <strong>Total Supply:</strong> ${formattedSupply} ${symbol}
+                `;
+                
+                userBalance.textContent = `${formattedBalance} ${symbol}`;
+                
+                console.log('Contract data loaded successfully');
+                
+            } catch (error) {
+                console.error('Read error:', error);
+                tokenInfo.innerHTML = '<span style="color: red;">❌ Error loading contract data</span>';
+                
+                let errorMessage = '❌ Error reading contract data';
+                if (error.code === 'CALL_EXCEPTION') {
+                    errorMessage = '❌ Contract not found at this address. Check contract deployment.';
+                }
+                
+                showStatus(errorMessage, 'error');
+            }
+        }
+        
+        function showStatus(message, type) {
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+        
+        // Обработка смены аккаунта
+        if (window.ethereum) {
+            window.ethereum.on('accountsChanged', (accounts) => {
+                if (accounts.length === 0) {
+                    accountInfo.style.display = 'none';
+                    connectBtn.disabled = false;
+                    connectBtn.innerHTML = 'Connect MetaMask';
+                    showStatus('⚠️ Account disconnected', 'error');
+                } else {
+                    location.reload();
+                }
+            });
+            
+            window.ethereum.on('chainChanged', () => {
+                location.reload();
+            });
+        }
+    </script>
+</body>
+</html>
